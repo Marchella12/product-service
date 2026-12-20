@@ -55,7 +55,22 @@ export class ProductsService {
     }
     return plainToInstance(ProductResponseDto, product, { excludeExtraneousValues: true });
   }
+  
+    async findOneWithCreator(id: number) {
+    const product = this.products.find(p => p.id === id);
+    if (!product) {
+      throw new ResourceNotFoundException('Produk', id);
+    }
 
+    // Ambil detail pembuat dari User Service (komunikasi HTTP)
+    const creator = await this.userClientService.findUserById(product.createdBy);
+
+    return {
+      ...plainToInstance(ProductResponseDto, product, { excludeExtraneousValues: true }),
+      creator,
+    };
+  }
+  
   async create(createProductDto: CreateProductDto): Promise<ProductResponseDto> {
     const slugUsed = this.products.some(p => p.slug === createProductDto.slug);
     if (slugUsed) {
@@ -101,7 +116,22 @@ export class ProductsService {
       excludeExtraneousValues: true,
     });
   }
+  
+    async reduceStock(id: number, quantity: number): Promise<ProductResponseDto> {
+    const product = this.products.find(p => p.id === id);
+    if (!product) {
+      throw new ResourceNotFoundException('Produk', id);
+    }
+    if (product.stock < quantity) {
+      throw new BadRequestException(
+        `Stok produk tidak cukup. Tersedia ${product.stock}, diminta ${quantity}`,
+      );
+    }
 
+    product.stock -= quantity;
+    return plainToInstance(ProductResponseDto, product, { excludeExtraneousValues: true });
+  }
+  
   async remove(id: number): Promise<void> {
     const index = this.products.findIndex(p => p.id === id);
     if (index === -1) {
